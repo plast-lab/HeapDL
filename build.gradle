@@ -43,7 +43,7 @@ dependencies {
     implementation "com.github.plast-lab:hprof-parser:1.1.0"
     implementation "com.github.plast-lab:clue-common:${clueCommonVersion}"
 
-    runtimeOnly "com.google.guava:guava:33.5.0-jre" // needed by hprof-parser
+    runtimeOnly "com.google.guava:guava:33.7.2-jre" // needed by hprof-parser
 }
 
 compileJava {
