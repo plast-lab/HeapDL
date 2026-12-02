@@ -149,6 +149,7 @@ public class MemoryAnalyser {
             stackTraces.addStackTraces(filename);
         }
 
+        Set<DynamicFact> indexerFacts = new java.util.LinkedHashSet<>();
         for (String filename : filenames) {
             try {
                 long startTime = System.nanoTime();
@@ -162,16 +163,22 @@ public class MemoryAnalyser {
                 System.err.println("HeapDL: " + filename + ": FAILED, no facts from this dump: " + e);
                 continue;
             }
-
-            Context.write_facts_once(db);
-
-            for (DynamicFact fact : dynamicFacts) {
-                fact.write_fact(db);
+            long undecoded = heapAbstractionIndexer.utf16Undecoded.get();
+            if (undecoded > 0) {
+                String p = filename + ": " + undecoded + " UTF-16 strings not decoded: the dump does not record the byte order";
+                problems.add(p);
+                System.err.println("HeapDL: " + p);
             }
+            indexerFacts.addAll(heapAbstractionIndexer.getDynamicFacts());
+        }
 
-            for (DynamicFact fact : heapAbstractionIndexer.getDynamicFacts()) {
-                fact.write_fact(db);
-            }
+        // each fact once, after all dumps
+        Context.write_facts_once(db);
+        for (DynamicFact fact : dynamicFacts) {
+            fact.write_fact(db);
+        }
+        for (DynamicFact fact : indexerFacts) {
+            fact.write_fact(db);
         }
 
 
