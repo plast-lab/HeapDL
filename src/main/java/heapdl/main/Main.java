@@ -61,11 +61,27 @@ public class Main {
 
         // Generate facts from the HPROF inputs.
         MemoryAnalyser m = new MemoryAnalyser(hprofs, stackTraces, !((boolean) opts.get("--no-strings")));
+        int status = 0;
         try {
             int n = m.outputToDir(factsDirFile, sensitivity);
             System.out.println("Generated " + n + " facts.");
+            if (!m.isComplete()) {
+                System.err.println("HeapDL: incomplete input, " + m.getProblems().size() + " problem(s); see "
+                        + new File(factsDirFile, "HeapDL-problems.txt"));
+                status = 2;
+            }
         } catch (Exception ex) {
             ex.printStackTrace();
+            status = 1;
+        }
+        try {
+            java.nio.file.Files.write(new File(factsDirFile, "HeapDL-problems.txt").toPath(), m.getProblems());
+        } catch (java.io.IOException ex) {
+            ex.printStackTrace();
+            status = 1;
+        }
+        if (status != 0) {
+            System.exit(status);
         }
     }
 }

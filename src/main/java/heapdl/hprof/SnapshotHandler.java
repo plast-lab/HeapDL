@@ -108,7 +108,15 @@ public class SnapshotHandler extends NullRecordHandler {
     @Override
     public void primArrayDump(long objId, int stackTraceSerialNum,
                               byte elemType, Value<?>[] elems) {
-        if (extractStringConstants && getBasicType(elemType).equals("byte") && elems.length < 50) {
+        if (extractStringConstants && getBasicType(elemType).equals("char") && elems.length < 50) {
+            // JDK 8 strings: String.value is a char[]
+            char[] cs = new char[elems.length];
+            for (int i = 0; i < elems.length; i++) {
+                cs[i] = (Character) elems[i].value;
+            }
+            snapshot.addThing(objId, new JavaValueArray(objId, objId, getBasicTypeArray(elemType), null, getStackTraces(stackTraceSerialNum, objId)).withChars(cs));
+        } else if (extractStringConstants && getBasicType(elemType).equals("byte") && elems.length < 100) {
+            // JDK 9+ strings: String.value is a byte[] (Latin-1, or UTF-16 at two bytes per char)
             Byte[] elements = new Byte[elems.length];
             for (int i = 0; i < elems.length; i++) {
                 elements[i] = (Byte) elems[i].value;

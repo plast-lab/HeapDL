@@ -28,6 +28,19 @@ public class MemoryAnalyser {
 
     private HeapAbstractionIndexer heapAbstractionIndexer = null;
 
+    /** Per input dump: what could not be read. Empty when every dump was read completely. */
+    private final List<String> problems = new java.util.ArrayList<>();
+
+    /** Problems met while reading the dumps, prefixed with the dump's file name; empty when all were read in full. */
+    public List<String> getProblems() {
+        return problems;
+    }
+
+    /** True when every dump was read completely, so the facts cover the whole heap of each dump. */
+    public boolean isComplete() {
+        return problems.isEmpty();
+    }
+
     private StackTraces stackTraces;
 
     public MemoryAnalyser(List<String> filenames, List<String> stackTracesFilenames, boolean uniqueStings) {
@@ -41,6 +54,13 @@ public class MemoryAnalyser {
         Snapshot snapshot = new Snapshot();
         HprofParser hprofParser = new HprofParser(new SnapshotHandler(snapshot, stackTraces, EXTRACT_STRING_CONSTANTS));
         hprofParser.parse(new File(filename));
+        for (String p : hprofParser.getProblems()) {
+            problems.add(filename + ": " + p);
+            System.err.println("HeapDL: " + filename + ": " + p);
+        }
+        if (!hprofParser.isComplete()) {
+            System.err.println("HeapDL: " + filename + ": PARTIAL: facts cover only the records read");
+        }
 
         /*
         try {
@@ -136,8 +156,11 @@ public class MemoryAnalyser {
                 long endTime = System.nanoTime();
                 long durationSeconds = (endTime - startTime) / 1000000000;
                 System.out.println("Heap dump analysis time: " + durationSeconds);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | IOException e) {
                 e.printStackTrace();
+                problems.add(filename + ": no facts: " + e);
+                System.err.println("HeapDL: " + filename + ": FAILED, no facts from this dump: " + e);
+                continue;
             }
 
             Context.write_facts_once(db);

@@ -64,8 +64,12 @@ class HeapAbstractionIndexer {
             JavaField field = ((JavaObject) obj).getField("value");
             if (field != null) {
                 JavaValueArray strObj = (JavaValueArray) snapshot.getObj(Long.parseLong(field.getValue()));
-                if (strObj != null && strObj.getLength() > 0 && strObj.getLength() < 50) {
-                    strValue = toHex(strObj.getElements());
+                if (strObj != null) {
+                    JavaField coder = ((JavaObject) obj).getField("coder");
+                    String s = decodeString(strObj, coder == null ? null : coder.getValue());
+                    if (s != null && !s.isEmpty() && s.length() < 50) {
+                        strValue = s;
+                    }
                 }
             }
             return new DynamicStringHeapObject(strValue);
@@ -91,6 +95,33 @@ class HeapAbstractionIndexer {
             return new DynamicNormalHeapObject(DumpParsingUtil.UNKNOWN_LINE, UNKNOWN, obj.getClassName(), hctx.getRepresentation());
 
         return heapObjectFromFrame.apply(allocationKey);
+    }
+
+    /**
+     * The text of a String from its value array: char[] on JDK 8; byte[] on JDK 9+ with coder 0 (Latin-1, one byte
+     * per char) or coder 1 (UTF-16, two bytes per char in the dumping JVM's byte order, little-endian on x86-64 and
+     * AArch64). Null when the array was not kept.
+     */
+    static String decodeString(JavaValueArray a, String coder) {
+        if (a.getChars() != null) {
+            return new String(a.getChars());
+        }
+        Byte[] b = a.getElements();
+        if (b == null) {
+            return null;
+        }
+        if ("1".equals(coder)) {
+            char[] cs = new char[b.length / 2];
+            for (int i = 0; i < cs.length; i++) {
+                cs[i] = (char) ((b[2 * i] & 0xff) | ((b[2 * i + 1] & 0xff) << 8));
+            }
+            return new String(cs);
+        }
+        char[] cs = new char[b.length];
+        for (int i = 0; i < b.length; i++) {
+            cs[i] = (char) (b[i] & 0xff);
+        }
+        return new String(cs);
     }
 
     private String toHex(Byte[] value) {
